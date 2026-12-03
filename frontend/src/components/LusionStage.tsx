@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
@@ -7,74 +7,92 @@ import {
   AlertTriangle,
   ArrowDown,
   Check,
-  Copy,
-  ExternalLink,
   GitBranch,
   Handshake,
   MoveHorizontal,
   Plus,
-  Send,
   Sparkles,
 } from 'lucide-react'
-import { createSession } from '@/lib/api'
-import { playBranchSwitch, playSuccessChime, playUiClick } from '@/lib/sound'
-import type {
-  LabState,
-  Reason1Challenge,
-  SessionRecord,
-  StatsResponse,
-} from '@/types/lab'
+import type { LabState, Reason1Challenge } from '@/types/lab'
+import { FinaleWave } from './FinaleWave'
 
 gsap.registerPlugin(ScrollTrigger)
 
 interface LusionStageProps {
   state: LabState
   setState: React.Dispatch<React.SetStateAction<LabState>>
-  stats: StatsResponse | null
-  loadedSession: SessionRecord | null
-  onSaved: (r: SessionRecord) => void
   scrollProgressRef: React.MutableRefObject<number>
   onPulse: () => void
   introReady: boolean
-  soundEnabled: boolean
   onSceneChange: (sceneIdx: number) => void
   trackRef: React.RefObject<HTMLDivElement | null>
 }
 
+function AnimatedNumber({ value }: { value: number }) {
+  const mv = useMotionValue(value)
+  const spring = useSpring(mv, { stiffness: 120, damping: 20 })
+  const [display, setDisplay] = useState(value)
+
+  useEffect(() => {
+    mv.set(value)
+  }, [value, mv])
+
+  useEffect(() => {
+    return spring.on('change', (latest) => {
+      setDisplay(Math.round(latest))
+    })
+  }, [spring])
+
+  return <>{display}</>
+}
+
 const C1_BRANCHES: Record<
   Reason1Challenge,
-  { label: string; headline: string; body: string; nextContext: string }
+  {
+    label: string
+    headline: string
+    body: string
+    c2Dilemma: string
+    c2BtnTz: string
+    c2BtnHuman: string
+    causalNote: string
+  }
 > = {
   migration: {
     label: 'С наскока в бой',
     headline: 'Беру незнакомую задачу и сразу пробую руками',
-    body: 'Не боюсь того, с чем раньше не сталкивался. Не сижу в ожидании подробных инструкций — быстро нащупываю суть, собираю рабочий вариант и довожу его до конца.',
-    nextContext: 'Ты быстро собрал рабочий черновик за вечер — теперь вопрос, как довести его до интерфейса.',
+    body: 'Не сижу в ожидании подробных инструкций. Быстро нащупываю суть, собираю рабочий вариант за вечер и довожу до результата.',
+    c2Dilemma: 'Ты собрал рабочий прототип за один вечер, но интерфейс пока сырой. Что будешь с ним делать перед показом?',
+    c2BtnTz: 'Отдать как есть — ведь работает',
+    c2BtnHuman: 'Докрутить под живого человека',
+    causalNote: 'Ты начал с быстрого прототипа с наскока',
   },
   api: {
     label: 'Разобрать суть с командой',
     headline: 'Задаю правильные вопросы и быстро вникаю в детали',
-    body: 'Если тема совсем новая, не стесняюсь уточнить у дизайнера или бэкенда, как всё устроено на самом деле. За пару часов складываю цельную картину и делаю без лишних переделок.',
-    nextContext: 'Вы обсудили идею с командой — теперь пора перенести её в живой интерфейс.',
+    body: 'Если тема новая — сразу иду к дизайнеру или бэкенду, уточняю суть. За пару часов складываю цельную картину и делаю без переделок.',
+    c2Dilemma: 'Вы с дизайнером придумали смелый интерфейс, но реализовать его ровно так же — сложно. Как поступишь?',
+    c2BtnTz: 'Упростить до сухого ТЗ',
+    c2BtnHuman: 'Сделать с любовью к деталям',
+    causalNote: 'Ты сначала выровнял понимание с командой',
   },
   new_stack: {
     label: 'Проверить на прототипе',
-    headline: 'Собираю минимальный рабочий путь от начала до конца',
+    headline: 'Собираю минимальный путь от начала до конца',
     body: 'Вместо недели теории сразу проверяю гипотезу на живом примере. Так сразу видно, где подводные камни и как сделать надёжно.',
-    nextContext: 'Прототип уже работает в руках — как оформишь экран для живого человека?',
+    c2Dilemma: 'Гипотеза подтвердилась, завтра показ руководству. На что сделаешь главную ставку в экране?',
+    c2BtnTz: 'На сухую функциональность',
+    c2BtnHuman: 'На живые ощущения пользователя',
+    causalNote: 'Ты проверил идею на живом сквозном прототипе',
   },
 }
 
 export function LusionStage({
   state,
   setState,
-  stats,
-  loadedSession,
-  onSaved,
   scrollProgressRef,
   onPulse,
   introReady,
-  soundEnabled,
   onSceneChange,
   trackRef,
 }: LusionStageProps) {
@@ -94,13 +112,6 @@ export function LusionStage({
   const [isRefactored, setIsRefactored] = useState(state.reason3ArchChoice === 'refactor')
   const [urgentTasks, setUrgentTasks] = useState(5)
 
-  const [visitorName, setVisitorName] = useState('')
-  const [verdictNote, setVerdictNote] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [savedRecord, setSavedRecord] = useState<SessionRecord | null>(loadedSession)
-  const [copied, setCopied] = useState(false)
-
-  const activeRecord = savedRecord ?? loadedSession
   const c1Data = C1_BRANCHES[state.reason1Challenge]
   const isHumanUx = state.reason2UxMode === 'product'
   const isNegotiate = state.reason4CommChoice === 'negotiate'
@@ -135,8 +146,8 @@ export function LusionStage({
         gsap.set('.s4-left', { y: 160, autoAlpha: 0 })
         gsap.set('.s4-right', { y: -160, autoAlpha: 0 })
 
-        gsap.set('.s5-left', { rotateY: 22, x: -70, scale: 0.88, transformOrigin: 'left center', autoAlpha: 0 })
-        gsap.set('.s5-right', { rotateY: -22, x: 70, scale: 0.88, transformOrigin: 'right center', autoAlpha: 0 })
+        gsap.set('.s5-left', { rotateY: 20, x: -60, scale: 0.9, transformOrigin: 'left center', autoAlpha: 0 })
+        gsap.set('.s5-right', { rotateY: -20, x: 60, scale: 0.9, transformOrigin: 'right center', autoAlpha: 0 })
 
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -197,7 +208,8 @@ export function LusionStage({
           .to('.s4-right', { x: 100, autoAlpha: 0, duration: 0.05 }, 0.88)
           .to('.scene-4', { autoAlpha: 0, pointerEvents: 'none', duration: 0.01 }, 0.93)
 
-          .to(stageRef.current, { backgroundColor: '#eef0f7', color: '#111216', duration: 0.06 }, 0.90)
+          // Finale: Deep Archival Slate (#0f111a) + Warm Champagne (#f2e5c6)
+          .to(stageRef.current, { backgroundColor: '#0f111a', color: '#f2e5c6', duration: 0.06 }, 0.90)
           .to('.scene-5', { autoAlpha: 1, pointerEvents: 'auto', duration: 0.02 }, 0.91)
           .to('.s5-left', { rotateY: 0, x: 0, scale: 1, autoAlpha: 1, duration: 0.08 }, 0.91)
           .to('.s5-right', { rotateY: 0, x: 0, scale: 1, autoAlpha: 1, duration: 0.08 }, 0.91)
@@ -226,24 +238,8 @@ export function LusionStage({
     onPulse()
   }
 
-  async function handleSave(e: FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    onPulse()
-    try {
-      const rec = await createSession(state, visitorName, verdictNote)
-      setSavedRecord(rec)
-      onSaved(rec)
-      playSuccessChime(soundEnabled)
-      window.history.replaceState(null, '', `/s/${rec.id}`)
-    } finally {
-      setSaving(false)
-    }
-  }
-
   function scrollToProgress(pct: number) {
     onPulse()
-    playUiClick(soundEnabled)
     if (!trackRef.current) return
     const total = trackRef.current.scrollHeight - window.innerHeight
     window.scrollTo({ top: total * pct, behavior: 'smooth' })
@@ -253,11 +249,52 @@ export function LusionStage({
   const teamScore = isNegotiate ? Math.max(80, 96 - urgentTasks) : Math.max(10, 35 - urgentTasks * 2)
   const speedScore = isRefactored ? Math.max(88, 100 - loadFactor) : Math.max(12, 65 - loadFactor * 5)
 
+  function getEndingSummary() {
+    const step1 = c1Data.causalNote
+    const step2 = isHumanUx
+      ? 'докрутил интерфейс глазами живого человека — людям продукт зашёл'
+      : 'сдал экран строго по сухому ТЗ — дизайн оказался сырым'
+    const step3 = isRefactored
+      ? 'когда пошла нагрузка, не стал терпеть костыли и пересобрал основу без паузы'
+      : 'когда начались тормоза, оставил старые костыли на месте'
+    const step4 = isNegotiate
+      ? 'в финале честно разложил риски руководству и выбил разумный компромисс без выгорания.'
+      : 'в финале молча согласился на нереальный дедлайн.'
+
+    let title = 'Живой баланс скорости, вкуса и ответственности'
+    let result = 'Продукт развивается стабильно, команда не выгорает, а пользователи получают продуманный интерфейс.'
+
+    if (isHumanUx && isRefactored && isNegotiate) {
+      title = 'Идеальный сценарий: продукт летает, команда в ресурсе'
+      result = 'Именно так я работаю в реальности: не боюсь нового, думаю о людях, вовремя чиню основу и всегда говорю честно.'
+    } else if (!isRefactored && !isNegotiate) {
+      title = 'Итог ветки: ночной аврал на старых костылях'
+      result = 'Продукт еле держится, сроки горят, команда устала. Этот путь наглядно показывает, почему я никогда не замалчиваю проблемы.'
+    } else if (!isHumanUx) {
+      title = 'Итог ветки: формально работает, но без души'
+      result = 'Функционал сдан по пунктам, но после показа всё равно придётся переделывать. Поэтому я всегда смотрю на задачу глазами пользователя.'
+    } else if (!isRefactored) {
+      title = 'Итог ветки: хороший UX упёрся в слабую основу'
+      result = 'Интерфейс людям нравится, но без смелости пересобрать фундамент рост быстро упирается в тормоза.'
+    } else if (!isNegotiate) {
+      title = 'Итог ветки: сильный продукт ценой выгорания'
+      result = 'Технически всё круто, но молчаливое согласие на любой дедлайн выматывает людей. Поэтому честный диалог для меня обязателен.'
+    }
+
+    return {
+      title,
+      story: `${step1}, затем ${step2}. После этого ${step3}, и ${step4}`,
+      result,
+    }
+  }
+
+  const ending = getEndingSummary()
+
   const mindNodes = [
-    { idx: 1, title: '01 Адаптация', choice: c1Data.label },
-    { idx: 2, title: '02 Интерфейс', choice: isHumanUx ? 'Глазами человека' : 'Формально по ТЗ' },
-    { idx: 3, title: '03 Основа', choice: isRefactored ? 'Пересобрать на лету' : 'Оставить костыли' },
-    { idx: 4, title: '04 Диалог', choice: isNegotiate ? 'Честный компромисс' : 'Согласиться молча' },
+    { idx: 1, title: '01 Старт', choice: c1Data.label, pct: 0.21 },
+    { idx: 2, title: '02 Интерфейс', choice: isHumanUx ? 'Глазами человека' : 'По ТЗ', pct: 0.43 },
+    { idx: 3, title: '03 Основа', choice: isRefactored ? 'Пересобрать' : 'Оставить', pct: 0.64 },
+    { idx: 4, title: '04 Диалог', choice: isNegotiate ? 'Честный компромисс' : 'Молча', pct: 0.83 },
   ]
 
   return (
@@ -265,10 +302,10 @@ export function LusionStage({
       <div
         ref={stageRef}
         style={{ perspective: '1200px' }}
-        className="md:sticky md:top-0 md:h-[100dvh] w-full md:overflow-hidden bg-[#eef0f7] text-[#111216] flex flex-col md:block pb-16 md:pb-0"
+        className="md:sticky md:top-0 md:h-[100dvh] w-full md:overflow-hidden bg-[#eef0f7] text-[#111216] flex flex-col md:block pb-20 md:pb-0"
       >
-        <Plus className="pointer-events-none fixed left-6 bottom-12 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
-        <Plus className="pointer-events-none fixed right-6 bottom-12 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
+        <Plus className="pointer-events-none fixed left-6 bottom-14 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
+        <Plus className="pointer-events-none fixed right-6 bottom-14 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
 
         {/* SCENE 0: INTRO */}
         <section className="scene-0 md:absolute md:inset-0 flex items-center justify-center px-5 py-24 md:py-0">
@@ -317,7 +354,7 @@ export function LusionStage({
             >
               <p className="max-w-xl text-sm sm:text-lg opacity-80 leading-relaxed">
                 Четыре честных факта о том, как я работаю. Выбирай развилки по ходу истории — каждый
-                твой шаг меняет следующую главу и собирает карту нашего подхода.
+                твой выбор меняет сюжет следующей главы.
               </p>
 
               <motion.button
@@ -327,14 +364,14 @@ export function LusionStage({
                 onClick={() => scrollToProgress(0.21)}
                 className="inline-flex items-center gap-3 rounded-full bg-[#111216] px-8 py-4 font-mono-tech text-xs font-bold uppercase tracking-wider text-white cursor-pointer shadow-xl shrink-0"
               >
-                <span>Начать путь</span>
+                <span>Начать историю</span>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </motion.button>
             </motion.div>
           </div>
         </section>
 
-        {/* SCENE 1: REASON 01 (Simple honest first-person + branching choice) */}
+        {/* SCENE 1: REASON 01 */}
         <section className="scene-1 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#0d1b16] text-[#d8f3dc] md:bg-transparent md:text-inherit">
           <div className="mx-auto max-w-6xl w-full space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -357,7 +394,6 @@ export function LusionStage({
                       onClick={() => {
                         setState((p) => ({ ...p, reason1Challenge: k }))
                         onPulse()
-                        playBranchSwitch(soundEnabled)
                       }}
                       aria-pressed={active}
                       className={`rounded-full border px-5 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
@@ -380,7 +416,7 @@ export function LusionStage({
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.22 }}
+                  transition={{ duration: 0.24 }}
                 >
                   <div className="font-display text-2xl sm:text-4xl font-bold text-[#e9c46a] leading-tight">
                     {c1Data.headline}
@@ -393,26 +429,25 @@ export function LusionStage({
 
               <div className="pt-2 flex items-center gap-2 font-mono-tech text-xs text-[#e9c46a]">
                 <GitBranch className="h-4 w-4 shrink-0" />
-                <span>Что изменилось для Глава 02: {c1Data.nextContext}</span>
+                <span>Сюжет дальше: {c1Data.c2Dilemma}</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* SCENE 2: REASON 02 (Inherits branch from C1 + Full-page color lens) */}
+        {/* SCENE 2: REASON 02 */}
         <section className="scene-2 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1b1438] text-[#ffd166] md:bg-transparent md:text-inherit">
           <div className="s2-wrap mx-auto max-w-6xl w-full">
             <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
               <div className="max-w-2xl">
                 <span className="font-mono-tech text-xs uppercase tracking-[0.22em] opacity-80">
-                  02 // ИЗ ПРОШЛОЙ ВЕТКИ: «{c1Data.label}»
+                  02 // ПОСЛЕ ВЕТКИ «{c1Data.label}»
                 </span>
                 <h2 className="font-display mt-2 text-3xl sm:text-6xl font-bold tracking-tight">
                   Смотрю глазами человека
                 </h2>
-                <p className="mt-2 text-sm sm:text-base opacity-85 leading-relaxed">
-                  {c1Data.nextContext} Мне не всё равно, как этим будут пользоваться — всегда проверяю
-                  логику и ощущения живого человека.
+                <p className="mt-2 text-sm sm:text-base opacity-90 leading-relaxed">
+                  {c1Data.c2Dilemma}
                 </p>
               </div>
 
@@ -423,11 +458,10 @@ export function LusionStage({
                     setState((p) => ({ ...p, reason2UxMode: 'tz' }))
                     setLensPercent(100)
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   className="rounded-full border border-current/35 px-5 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer hover:bg-current/10"
                 >
-                  Сделать по ТЗ
+                  {c1Data.c2BtnTz}
                 </button>
                 <button
                   type="button"
@@ -435,11 +469,10 @@ export function LusionStage({
                     setState((p) => ({ ...p, reason2UxMode: 'product' }))
                     setLensPercent(0)
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   className="rounded-full border border-current/35 px-5 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer hover:bg-current/10"
                 >
-                  Глазами человека
+                  {c1Data.c2BtnHuman}
                 </button>
               </div>
             </div>
@@ -471,8 +504,8 @@ export function LusionStage({
                     Код и дизайн — одно целое
                   </h3>
                   <p className="mt-2 max-w-2xl text-sm opacity-85 leading-relaxed">
-                    Не закрываю задачу просто «лишь бы работало». Выверяю отступы, понятность кнопок и
-                    отклик — чтобы дизайнеру не приходилось переделывать за мной.
+                    Мне самому неприятно сдавать неудобный интерфейс. Всегда проверяю отступы, логику
+                    и отклик — чтобы дизайнеру не приходилось краснеть за реализацию.
                   </p>
                 </div>
                 <div className="flex items-center justify-between border-t border-current/20 pt-3">
@@ -483,7 +516,6 @@ export function LusionStage({
                       setLiked((v) => !v)
                       setState((p) => ({ ...p, reason2UxMode: 'product' }))
                       onPulse()
-                      playUiClick(soundEnabled)
                     }}
                     className="inline-flex items-center gap-2 rounded-full bg-[#ffd166] px-6 py-2.5 text-xs sm:text-sm font-bold text-[#120d26] cursor-pointer"
                   >
@@ -491,7 +523,7 @@ export function LusionStage({
                     <span>{liked ? 'Приятно нажимать' : 'Проверить отклик'}</span>
                   </button>
                   <span className="font-mono-tech text-xs opacity-75">
-                    Ветка 03: {isHumanUx ? 'Люди пришли — нужна скорость' : 'Сдано быстро, но костыли'}
+                    Дальше в 03: {isHumanUx ? 'Наплыв людей' : 'Сырой код тормозит'}
                   </span>
                 </div>
               </div>
@@ -504,12 +536,11 @@ export function LusionStage({
                   <span className="font-mono text-xs opacity-60">«ЛИШЬ БЫ ПО ТЗ»</span>
                   <div className="mt-2 text-xl sm:text-2xl font-normal">Формально всё работает</div>
                   <p className="mt-2 max-w-xl text-sm opacity-75 leading-relaxed">
-                    Кнопка нажимается, но всё криво, неудобно и без души. После показа команде придётся
-                    переделывать с нуля.
+                    Кнопка нажимается, но всё криво и неудобно. После показа команде придётся переделывать с нуля.
                   </p>
                 </div>
                 <div className="border-t border-black/15 pt-3 font-mono text-xs opacity-65">
-                  Ветка 03: придётся чинить впопыхах
+                  Дальше в 03: срочно чинить тормоза
                 </div>
               </motion.div>
 
@@ -525,19 +556,19 @@ export function LusionStage({
           </div>
         </section>
 
-        {/* SCENE 3: REASON 03 (Branching context from C2! Cobalt #1423b5 + Yellow #f5e663) */}
+        {/* SCENE 3: REASON 03 */}
         <section className="scene-3 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1423b5] text-[#f5e663] md:bg-transparent md:text-inherit">
           <div className="s3-wrap mx-auto max-w-6xl w-full">
             <span className="font-mono-tech text-xs uppercase tracking-[0.22em] opacity-80">
-              03 // ИЗ ВЕТКИ 02: «{isHumanUx ? 'ЛЮДЯМ ПОНРАВИЛОСЬ, НАГРУЗКА РАСТЁТ' : 'СДАНО НА СКОРУЮ РУКУ'}»
+              03 // ИЗ ВЕТКИ 02: «{isHumanUx ? 'ИНТЕРФЕЙС ЗАШЁЛ ЛЮДЯМ' : 'СДАНО НА СКОРУЮ РУКУ'}»
             </span>
             <h2 className="font-display mt-2 text-3xl sm:text-6xl font-bold leading-[0.98] tracking-tight">
               Не закрываю глаза на тормоза
             </h2>
             <p className="mt-3 max-w-3xl text-sm sm:text-lg opacity-85 leading-relaxed">
               {isHumanUx
-                ? 'Интерфейс зашёл людям, трафик вырос — и старая основа начала скрипеть. Я не делаю вид, что всё нормально: беру ответственность и пересобираю базу без паузы в работе.'
-                : 'Код закрыли по ТЗ, но через неделю всё начало тормозить. Можно подпереть костылями, а можно честно всё пересобрать на лету — я выбираю второе.'}
+                ? 'Людям понравился продукт, поток вырос — и старая основа начала скрипеть. Я честно говорю об этом, беру ответственность и пересобираю базу без паузы в работе.'
+                : 'Сдали по ТЗ быстро, но через неделю всё начало тормозить и сыпаться. Можно подпереть костылём, а можно пересобрать основу на лету — я выбираю второе.'}
             </p>
 
             <div className="mt-6 grid gap-6 md:grid-cols-12 items-center border-y border-current/25 py-5">
@@ -554,7 +585,6 @@ export function LusionStage({
                   onChange={(e) => {
                     setLoadFactor(Number(e.target.value))
                     onPulse()
-                    playUiClick(soundEnabled, 420 + Number(e.target.value) * 30)
                   }}
                   aria-label="Нагрузка от пользователей"
                   className="w-full accent-[#f5e663] cursor-pointer h-2"
@@ -568,7 +598,6 @@ export function LusionStage({
                     setIsRefactored(false)
                     setState((p) => ({ ...p, reason3ArchChoice: 'legacy' }))
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   aria-pressed={!isRefactored}
                   className={`rounded-full border px-6 py-3 text-xs sm:text-sm font-semibold cursor-pointer transition-all ${
@@ -583,7 +612,6 @@ export function LusionStage({
                     setIsRefactored(true)
                     setState((p) => ({ ...p, reason3ArchChoice: 'refactor' }))
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   aria-pressed={isRefactored}
                   className={`rounded-full border px-6 py-3 text-xs sm:text-sm font-semibold cursor-pointer transition-all ${
@@ -598,38 +626,64 @@ export function LusionStage({
             <div className="mt-6 grid gap-6 sm:grid-cols-3">
               <div className="s3-stat">
                 <span className="font-mono-tech text-xs uppercase opacity-75">Запас прочности</span>
-                <div className="font-display mt-1 text-3xl sm:text-5xl font-bold">{speedScore}%</div>
-              </div>
-              <div className="s3-stat">
-                <span className="font-mono-tech text-xs uppercase opacity-75">Пауза при замене</span>
-                <div className="font-display mt-1 text-3xl sm:text-5xl font-bold">
-                  {isRefactored ? '0 сек' : 'Стоп-кран'}
+                <div className="font-display mt-1 text-4xl sm:text-5xl font-bold tabular-nums">
+                  <AnimatedNumber value={speedScore} />%
                 </div>
               </div>
+
+              <div className="s3-stat">
+                <span className="font-mono-tech text-xs uppercase opacity-75">Пауза при замене</span>
+                <div className="overflow-hidden mt-1 h-12 sm:h-14 flex items-center">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={isRefactored ? 'zero' : 'stop'}
+                      initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }}
+                      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                      exit={{ opacity: 0, y: -18, filter: 'blur(6px)' }}
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="font-display text-3xl sm:text-5xl font-bold"
+                    >
+                      {isRefactored ? '0 сек' : 'Стоп-кран'}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+
               <div className="s3-stat">
                 <span className="font-mono-tech text-xs uppercase opacity-75">Что в итоге</span>
-                <div className="font-display mt-1 text-2xl sm:text-4xl font-bold">
-                  {isRefactored ? 'Всё летает' : loadFactor > 5 ? 'Тормозит' : 'На грани'}
+                <div className="overflow-hidden mt-1 h-12 sm:h-14 flex items-center">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={`${isRefactored}-${loadFactor > 5}`}
+                      initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }}
+                      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                      exit={{ opacity: 0, y: -18, filter: 'blur(6px)' }}
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="font-display text-2xl sm:text-4xl font-bold"
+                    >
+                      {isRefactored ? 'Всё летает' : loadFactor > 5 ? 'Тормозит' : 'На грани'}
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* SCENE 4: REASON 04 (Inherits crisis from C3!) */}
+        {/* SCENE 4: REASON 04 */}
         <section className="scene-4 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1e1216] text-[#f4d8cd] md:bg-transparent md:text-inherit">
           <div className="mx-auto max-w-6xl w-full grid gap-10 md:grid-cols-12 items-center">
             <div className="s4-left md:col-span-7 space-y-5">
               <span className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#f28482]">
-                04 // ИЗ ВЕТКИ 03: «{isRefactored ? 'СЕРВИС СТАБИЛЕН, НО ПРОСЯТ ЕЩЁ' : 'ВСЁ СЫПЕТСЯ, А СРОКИ ГОРЯТ'}»
+                04 // ИЗ ВЕТКИ 03: «{isRefactored ? 'ОСНОВА СТАБИЛЬНА, НО ПРОСЯТ ЕЩЁ' : 'КОСТЫЛИ СЫПЯТСЯ ПЕРЕД РЕЛИЗОМ'}»
               </span>
               <h2 className="font-display text-3xl sm:text-6xl font-bold leading-[0.98] tracking-tight">
                 Честный диалог вместо срыва сроков
               </h2>
               <p className="text-sm sm:text-base opacity-85 leading-relaxed">
                 {isRefactored
-                  ? 'Когда основа стабильна, часто прилетают срочные «хотелки» к завтрашнему утру. Я не киваю молча — спокойно показываю реальную картину и договариваюсь так, чтобы команда не выгорела.'
-                  : 'Если на старых костылях просят ещё и срочный релиз — я тем более не буду обещать невозможного. Честно покажу риски и предложу рабочий компромисс.'}
+                  ? 'Сервис летает, и вдохновлённое руководство просит докинуть ещё 5 фич к утру. Я не киваю молча — спокойно раскладываю риски и предлагаю честный компромисс.'
+                  : 'На старых костылях и так всё держится на честном слове, а сверху прилетает срочный дедлайн. Я не буду обещать невозможного — покажу реальную картину и предложу рабочий план.'}
               </p>
 
               <div className="space-y-2 pt-1">
@@ -645,7 +699,6 @@ export function LusionStage({
                   onChange={(e) => {
                     setUrgentTasks(Number(e.target.value))
                     onPulse()
-                    playUiClick(soundEnabled, 400 + Number(e.target.value) * 25)
                   }}
                   aria-label="Срочные задачи"
                   className="w-full accent-[#f28482] cursor-pointer h-2"
@@ -658,7 +711,6 @@ export function LusionStage({
                   onClick={() => {
                     setState((p) => ({ ...p, reason4CommChoice: 'silent' }))
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   aria-pressed={!isNegotiate}
                   className={`inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold cursor-pointer ${
@@ -673,7 +725,6 @@ export function LusionStage({
                   onClick={() => {
                     setState((p) => ({ ...p, reason4CommChoice: 'negotiate' }))
                     onPulse()
-                    playBranchSwitch(soundEnabled)
                   }}
                   aria-pressed={isNegotiate}
                   className={`inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold cursor-pointer ${
@@ -695,7 +746,9 @@ export function LusionStage({
                 <div key={m.label}>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="opacity-75">{m.label}</span>
-                    <span className="font-mono-tech font-bold">{m.val}%</span>
+                    <span className="font-mono-tech font-bold tabular-nums">
+                      <AnimatedNumber value={m.val} />%
+                    </span>
                   </div>
                   <div className="h-2 w-full bg-current/15 overflow-hidden rounded-full">
                     <motion.div
@@ -711,109 +764,69 @@ export function LusionStage({
           </div>
         </section>
 
-        {/* SCENE 5: FINALE WITH INTERACTIVE MIND-MAP TREE + POSTGRESQL */}
-        <section className="scene-5 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#eef0f7] text-[#111216] md:bg-transparent md:text-inherit">
-          <div className="mx-auto max-w-6xl w-full grid gap-10 md:grid-cols-12 items-start">
-            <div className="s5-left md:col-span-6">
-              <span className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#1423b5]">
-                ФИНАЛ // ТВОЯ КАРТА ПУТИ
-              </span>
-              <h2 className="font-display mt-3 text-3xl sm:text-5xl font-bold tracking-tight">
-                Итог собран
-              </h2>
+        {/* SCENE 5: FINALE (#0f111a + #f2e5c6, cohesive morphing iridescent wave above bottom nav) */}
+        <section className="scene-5 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:pt-16 md:pb-32 bg-[#0f111a] text-[#f2e5c6] md:bg-transparent md:text-inherit overflow-hidden">
+          <FinaleWave />
 
-              {/* Interactive clickable Mind-Map summary */}
-              <div className="mt-5 space-y-2.5 border-y border-current/15 py-4">
-                {mindNodes.map((n) => (
-                  <button
-                    key={n.idx}
-                    type="button"
-                    onClick={() => scrollToProgress(n.idx === 1 ? 0.21 : n.idx === 2 ? 0.43 : n.idx === 3 ? 0.64 : 0.83)}
-                    className="flex w-full items-center justify-between text-left text-xs sm:text-sm py-1 hover:text-[#1423b5] transition-colors cursor-pointer"
-                  >
-                    <span className="font-mono-tech opacity-60">{n.title}</span>
-                    <span className="font-semibold underline underline-offset-4">{n.choice}</span>
-                  </button>
-                ))}
+          <div className="relative z-10 mx-auto max-w-6xl w-full grid gap-8 md:gap-10 md:grid-cols-12 items-start">
+            {/* Left: Causal Branch Breakdown */}
+            <div className="s5-left md:col-span-6 space-y-5">
+              <span className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#748ffc]">
+                ФИНАЛ // ЧТО ПОЛУЧИЛОСЬ ПО ТВОЕЙ ВЕТКЕ
+              </span>
+              <h2 className="font-display text-3xl sm:text-5xl font-bold leading-[1.04] tracking-tight">
+                {ending.title}
+              </h2>
+              <p className="text-sm sm:text-base opacity-85 leading-relaxed">
+                {ending.story}
+              </p>
+              <div className="border-l-2 border-[#748ffc] pl-4 py-1 text-sm sm:text-base font-medium text-[#f2e5c6]">
+                {ending.result}
               </div>
 
-              <form onSubmit={handleSave} className="mt-5 space-y-3">
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={visitorName}
-                  onChange={(e) => setVisitorName(e.target.value)}
-                  placeholder="Имя или роль в MOX (необязательно)"
-                  aria-label="Имя или роль"
-                  className="w-full border-b border-current/30 bg-transparent py-2.5 text-base placeholder:opacity-50 focus:border-[#1423b5] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  maxLength={280}
-                  value={verdictNote}
-                  onChange={(e) => setVerdictNote(e.target.value)}
-                  placeholder="Впечатление или вопрос на созвон"
-                  aria-label="Комментарий"
-                  className="w-full border-b border-current/30 bg-transparent py-2.5 text-base placeholder:opacity-50 focus:border-[#1423b5] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2.5 rounded-full bg-[#111216] px-8 py-4 font-mono-tech text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
-                >
-                  <Send className="h-4 w-4" />
-                  <span>{saving ? 'Сохраняю...' : 'Сохранить путь в базу'}</span>
-                </button>
-              </form>
-
-              {activeRecord && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-l-2 border-[#1423b5] pl-4 py-1 text-xs">
-                  <span className="font-mono-tech font-bold text-[#1423b5]">ID #{activeRecord.id}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(`${window.location.origin}/s/${activeRecord.id}`)
-                      setCopied(true)
-                      onPulse()
-                      setTimeout(() => setCopied(false), 1800)
-                    }}
-                    className="inline-flex items-center gap-1.5 font-mono-tech cursor-pointer"
-                  >
-                    {copied ? <Check className="h-4 w-4 text-[#1423b5]" /> : <Copy className="h-4 w-4" />}
-                    <span>{copied ? 'Скопировано' : `Копировать /s/${activeRecord.id}`}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="s5-right md:col-span-6 border-t md:border-t-0 md:border-l border-current/15 pt-6 md:pt-0 md:pl-8 space-y-4">
-              <span className="font-mono-tech text-xs uppercase text-[#1423b5]">
-                {isHumanUx && isRefactored && isNegotiate ? 'ИДЕАЛЬНАЯ СБОРКА' : 'АЛЬТЕРНАТИВНАЯ ВЕТКА'}
-              </span>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold leading-snug">
-                {isHumanUx && isRefactored && isNegotiate
-                  ? 'Быстро учусь, думаю о людях, чиню основу и говорю честно.'
-                  : 'Ты проверил, что бывает при компромиссах в качестве — нажми на любой шаг слева, чтобы поменять ветку.'}
-              </h3>
-              <p className="text-sm opacity-75 leading-relaxed">
-                Разделы <strong>AI Workflow</strong> и <strong>Стек</strong> открываются сверху.
-                Всего сохранено прохождений: <strong>{stats?.totalSessions ?? 0}</strong>.
-              </p>
-
-              {stats && stats.recentVerdicts.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {stats.recentVerdicts.slice(0, 3).map((item) => (
-                    <a
-                      key={item.id}
-                      href={`/s/${item.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-4 py-2 font-mono-tech text-xs hover:border-[#1423b5]"
+              <div className="pt-2 space-y-2 border-t border-white/15">
+                <span className="block font-mono-tech text-[11px] uppercase opacity-55">
+                  Нажми на любой шаг, чтобы изменить ветку:
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {mindNodes.map((n) => (
+                    <button
+                      key={n.idx}
+                      type="button"
+                      onClick={() => scrollToProgress(n.pct)}
+                      className="flex flex-col items-start rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-left hover:border-[#748ffc] transition-colors cursor-pointer"
                     >
-                      <span>{item.visitorName || 'Гость'}</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+                      <span className="font-mono-tech text-[10px] opacity-60">{n.title}</span>
+                      <span className="text-xs sm:text-sm font-semibold text-[#f2e5c6]">{n.choice}</span>
+                    </button>
                   ))}
                 </div>
-              )}
+              </div>
+            </div>
+
+            {/* Right: Overall Picture About Me */}
+            <div className="s5-right md:col-span-6 border-t md:border-t-0 md:border-l border-white/15 pt-6 md:pt-0 md:pl-10 space-y-5">
+              <span className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#e9c46a]">
+                ОБЩАЯ КАРТИНА // ЗАЧЕМ ЭТО ПРИЛОЖЕНИЕ
+              </span>
+              <h3 className="font-display text-2xl sm:text-3xl font-bold leading-snug">
+                Зачем я собрал этот интерактив
+              </h3>
+              <p className="text-sm sm:text-base opacity-85 leading-relaxed">
+                Обычное резюме плохо передаёт, как человек мыслит в реальных задачах. Поэтому вместо
+                сухого списка технологий я решил показать свой подход на практике: как я разбираюсь
+                в незнакомом, на что смотрю в интерфейсе и как строю диалог, когда нужно принять
+                техническое решение.
+              </p>
+              <p className="text-sm sm:text-base opacity-85 leading-relaxed">
+                Мне интересно расти именно в такой команде, как{' '}
+                <strong className="text-[#f2e5c6]">MOX</strong> — где важны не только код и сроки,
+                но и внимание к деталям. Если такой формат знакомства и подход к работе вам близки,
+                буду рад пообщаться подробнее.
+              </p>
+              <div className="pt-3 border-t border-white/15 font-mono-tech text-xs opacity-60">
+                Подробнее о процессе и инструментах — в разделах AI Workflow и Стек наверху.
+              </div>
             </div>
           </div>
         </section>

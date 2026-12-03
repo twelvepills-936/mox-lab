@@ -12,12 +12,12 @@ interface MindMapTrailProps {
 }
 
 const NODES = [
-  { idx: 0, short: 'Старт' },
-  { idx: 1, short: '01' },
-  { idx: 2, short: '02' },
-  { idx: 3, short: '03' },
-  { idx: 4, short: '04' },
-  { idx: 5, short: 'Финал' },
+  { idx: 0, short: 'Старт', num: '00' },
+  { idx: 1, short: 'Адаптация', num: '01' },
+  { idx: 2, short: 'Вкус', num: '02' },
+  { idx: 3, short: 'Основа', num: '03' },
+  { idx: 4, short: 'Диалог', num: '04' },
+  { idx: 5, short: 'Финал', num: '05' },
 ]
 
 export function MindMapTrail({ activeScene, branches, onJump }: MindMapTrailProps) {
@@ -30,47 +30,40 @@ export function MindMapTrail({ activeScene, branches, onJump }: MindMapTrailProp
 
   return (
     <div
-      className="pointer-events-none fixed bottom-4 left-0 right-0 z-30 flex justify-center px-3 mix-blend-difference text-white"
-      aria-label="Карта пути"
+      className="pointer-events-none fixed bottom-4 left-0 right-0 z-30 flex justify-center px-3"
+      aria-label="Навигация по сюжету"
     >
-      <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-full py-1">
-        {NODES.map((node, i) => {
+      <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-[#0d0e13]/75 p-1.5 text-white backdrop-blur-xl shadow-2xl overflow-x-auto max-w-full">
+        {NODES.map((node) => {
           const isCurrent = activeScene === node.idx
           const isPassed = activeScene > node.idx
-          const label = branchLabels[node.idx]
+          const branch = branchLabels[node.idx]
+
           return (
-            <div key={node.idx} className="flex items-center gap-1 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onJump(node.idx)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-wider transition-all cursor-pointer ${
-                  isCurrent
-                    ? 'bg-white text-black font-bold'
-                    : isPassed
-                      ? 'opacity-90 hover:opacity-100 underline underline-offset-4'
-                      : 'opacity-45 hover:opacity-80'
-                }`}
-              >
-                <span>{node.short}</span>
-                {label && isCurrent && (
-                  <motion.span
-                    initial={{ opacity: 0, width: 0 }}
-                    animate={{ opacity: 1, width: 'auto' }}
-                    className="hidden sm:inline font-normal opacity-80"
-                  >
-                    · {label}
-                  </motion.span>
-                )}
-              </button>
-              {i < NODES.length - 1 && (
-                <span
-                  className={`h-px w-3 sm:w-5 transition-opacity ${
-                    isPassed ? 'bg-white opacity-90' : 'bg-white opacity-25'
-                  }`}
+            <button
+              key={node.idx}
+              type="button"
+              onClick={() => onJump(node.idx)}
+              className={`relative flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono-tech text-[11px] transition-colors cursor-pointer shrink-0 ${
+                isCurrent ? 'text-[#0c0d12] font-bold' : isPassed ? 'text-white/90' : 'text-white/50 hover:text-white/85'
+              }`}
+            >
+              {isCurrent && (
+                <motion.span
+                  layoutId="mindmap-active-pill"
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  className="absolute inset-0 rounded-full bg-[#f2efe9]"
                   aria-hidden="true"
                 />
               )}
-            </div>
+              <span className="relative z-10 flex items-center gap-1.5">
+                <span className="opacity-65">{node.num}</span>
+                <span className="hidden sm:inline">{node.short}</span>
+                {branch && isCurrent && (
+                  <span className="hidden md:inline opacity-75">· {branch}</span>
+                )}
+              </span>
+            </button>
           )
         })}
       </div>

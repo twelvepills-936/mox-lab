@@ -1,23 +1,20 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertCircle, Volume2, VolumeX, Wrench, X } from 'lucide-react'
+import { AlertCircle, Wrench, X } from 'lucide-react'
 import { STACK_ITEMS, WORKFLOW_STAGES, WORKFLOW_TOOLS } from '@/data/workflowData'
 
 interface HudOverlayProps {
   storageStatus: string
-  soundEnabled: boolean
-  onToggleSound: () => void
 }
 
-export function HudOverlay({ storageStatus, soundEnabled, onToggleSound }: HudOverlayProps) {
+export function HudOverlay({ storageStatus }: HudOverlayProps) {
   const [drawer, setDrawer] = useState<'workflow' | 'stack' | null>(null)
   const [activeStageId, setActiveStageId] = useState(WORKFLOW_STAGES[0].id)
   const activeStage = WORKFLOW_STAGES.find((s) => s.id === activeStageId) ?? WORKFLOW_STAGES[0]
 
   return (
     <>
-      {/* Minimal Lusion-style adaptive HUD */}
-      <header className="fixed top-0 left-0 right-0 z-40 px-5 py-5 sm:px-10 pointer-events-none mix-blend-difference text-white">
+      <header className="fixed top-0 left-0 right-0 z-40 px-4 py-4 sm:px-10 pointer-events-none mix-blend-difference text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="pointer-events-auto flex items-center gap-3">
             <span className="font-display text-xs sm:text-sm font-bold tracking-tight uppercase">
@@ -29,18 +26,7 @@ export function HudOverlay({ storageStatus, soundEnabled, onToggleSound }: HudOv
             </span>
           </div>
 
-          <nav aria-label="Разделы" className="pointer-events-auto flex items-center gap-4 sm:gap-7">
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? 'Выключить звук' : 'Включить звук'}
-              className="inline-flex items-center gap-1.5 font-mono-tech text-xs uppercase tracking-[0.15em] opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
-            >
-              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-60" />}
-              <span className="hidden sm:inline">{soundEnabled ? 'Звук' : 'Тихо'}</span>
-            </button>
-
+          <nav aria-label="Разделы" className="pointer-events-auto flex items-center gap-5 sm:gap-8">
             <button
               type="button"
               onClick={() => setDrawer('workflow')}
@@ -72,7 +58,6 @@ export function HudOverlay({ storageStatus, soundEnabled, onToggleSound }: HudOv
             aria-modal="true"
             aria-label={drawer === 'workflow' ? 'AI Workflow' : 'Стек технологий'}
           >
-            {/* data-lenis-prevent stops Lenis from hijacking wheel scroll inside the modal */}
             <motion.div
               data-lenis-prevent
               onClick={(e) => e.stopPropagation()}
