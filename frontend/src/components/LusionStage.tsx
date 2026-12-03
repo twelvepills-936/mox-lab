@@ -427,7 +427,7 @@ export function LusionStage({
         <Plus className="pointer-events-none fixed right-6 bottom-14 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
 
         {/* SCENE 0: INTRO */}
-        <section className="scene-0 md:absolute md:inset-0 flex items-center justify-center px-5 py-24 md:py-0">
+        <section className="scene-0 md:absolute md:inset-0 flex items-center justify-center px-5 py-28 md:py-0">
           <div className="mx-auto max-w-6xl w-full">
             <motion.span
               initial={{ opacity: 0, y: 12 }}
@@ -491,7 +491,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 1: REASON 01 */}
-        <section className="scene-1 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#0d1b16] text-[#d8f3dc] md:bg-transparent md:text-inherit">
+        <section className="scene-1 md:absolute md:inset-0 flex items-center justify-center px-5 py-28 md:py-0 bg-[#0d1b16] text-[#d8f3dc] md:bg-transparent md:text-inherit">
           <div className="mx-auto max-w-6xl w-full space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="s1-head max-w-2xl">
@@ -555,7 +555,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 2: REASON 02 */}
-        <section className="scene-2 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1b1438] text-[#ffd166] md:bg-transparent md:text-inherit">
+        <section className="scene-2 md:absolute md:inset-0 flex items-center justify-center px-5 py-28 md:py-0 bg-[#1b1438] text-[#ffd166] md:bg-transparent md:text-inherit">
           <div className="s2-wrap mx-auto max-w-6xl w-full">
             <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
               <div className="max-w-2xl">
@@ -606,7 +606,7 @@ export function LusionStage({
               }}
               onPointerUp={() => (draggingLens.current = false)}
               onPointerCancel={() => (draggingLens.current = false)}
-              className="relative h-[240px] sm:h-[280px] select-none overflow-hidden border-y border-current/25 touch-none cursor-ew-resize"
+              className="relative h-[340px] sm:h-[290px] select-none overflow-hidden border-y border-current/25 touch-none cursor-ew-resize"
               role="slider"
               aria-label="Сравнение подхода по ТЗ и глазами человека"
               aria-valuemin={0}
@@ -618,21 +618,21 @@ export function LusionStage({
                 if (e.key === 'ArrowRight') setLensPercent(splitDisplay + 8)
               }}
             >
-              <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-10 bg-[#120d26] text-[#ffd166]">
+              <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-10 bg-[#120d26] text-[#ffd166]">
                 <div>
                   <span className="inline-flex items-center gap-1.5 font-mono-tech text-xs opacity-80">
                     <Sparkles className="h-4 w-4" />
                     МОЙ ПОДХОД
                   </span>
-                  <h3 className="font-display mt-2 text-2xl sm:text-3xl font-bold">
+                  <h3 className="font-display mt-2 text-xl sm:text-3xl font-bold">
                     Код и дизайн — одно целое
                   </h3>
-                  <p className="mt-2 max-w-2xl text-sm opacity-85 leading-relaxed">
+                  <p className="mt-2 max-w-2xl text-xs sm:text-sm opacity-85 leading-relaxed">
                     Мне самому неприятно сдавать неудобный интерфейс. Всегда проверяю отступы, логику
                     и отклик — чтобы дизайнеру не приходилось краснеть за реализацию.
                   </p>
                 </div>
-                <div className="flex items-center justify-between border-t border-current/20 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/20 pt-3">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -653,7 +653,7 @@ export function LusionStage({
               </div>
 
               <motion.div
-                className="absolute inset-0 flex flex-col justify-between bg-[#c9ccd6] p-6 sm:p-10 text-[#272932]"
+                className="absolute inset-0 flex flex-col justify-between bg-[#c9ccd6] p-5 sm:p-10 text-[#272932]"
                 style={{ clipPath: leftClip }}
               >
                 <div>
@@ -681,7 +681,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 3: REASON 03 */}
-        <section className="scene-3 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1423b5] text-[#f5e663] md:bg-transparent md:text-inherit">
+        <section className="scene-3 md:absolute md:inset-0 flex items-center justify-center px-5 py-28 md:py-0 bg-[#1423b5] text-[#f5e663] md:bg-transparent md:text-inherit">
           <div className="s3-wrap mx-auto max-w-6xl w-full">
             <span className="font-mono-tech text-xs uppercase tracking-[0.22em] opacity-80">
               03 // ИЗ ВЕТКИ 02: «{isHumanUx ? 'ИНТЕРФЕЙС ЗАШЁЛ ЛЮДЯМ' : 'СДАНО НА СКОРУЮ РУКУ'}»
@@ -797,7 +797,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 4: REASON 04 */}
-        <section className="scene-4 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:py-0 bg-[#1e1216] text-[#f4d8cd] md:bg-transparent md:text-inherit">
+        <section className="scene-4 md:absolute md:inset-0 flex items-center justify-center px-5 py-28 md:py-0 bg-[#1e1216] text-[#f4d8cd] md:bg-transparent md:text-inherit">
           <div className="mx-auto max-w-6xl w-full grid gap-10 md:grid-cols-12 items-center">
             <div className="s4-left md:col-span-7 space-y-5">
               <span className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#f28482]">
@@ -893,7 +893,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 5: FINALE (#0f111a + #f2e5c6, cohesive morphing iridescent wave above bottom nav) */}
-        <section className="scene-5 relative md:absolute md:inset-0 flex items-center justify-center px-5 pt-16 pb-36 md:pt-16 md:pb-32 bg-[#0f111a] text-[#f2e5c6] md:bg-transparent md:text-inherit overflow-hidden">
+        <section className="scene-5 relative md:absolute md:inset-0 flex items-center justify-center px-5 pt-28 pb-40 md:pt-16 md:pb-32 bg-[#0f111a] text-[#f2e5c6] md:bg-transparent md:text-inherit overflow-hidden">
           <FinaleWave />
 
           <div className="relative z-10 mx-auto max-w-6xl w-full grid gap-8 md:gap-10 md:grid-cols-12 items-start">
