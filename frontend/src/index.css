@@ -51,6 +51,7 @@ html {
   font-family: var(--font-sans);
   background-color: var(--bg);
   color: var(--text);
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -60,6 +61,7 @@ body {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 .font-display {

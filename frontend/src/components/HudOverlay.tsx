@@ -14,7 +14,7 @@ export function HudOverlay({ storageStatus }: HudOverlayProps) {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 px-4 py-4 sm:px-10 pointer-events-none mix-blend-difference text-white">
+      <header className="absolute md:fixed top-0 left-0 right-0 z-40 px-4 py-4 sm:px-10 pointer-events-none mix-blend-difference text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="pointer-events-auto flex items-center gap-3">
             <span className="font-display text-xs sm:text-sm font-bold tracking-tight uppercase">

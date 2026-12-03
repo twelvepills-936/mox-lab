@@ -214,6 +214,119 @@ export function LusionStage({
           .to('.s5-left', { rotateY: 0, x: 0, scale: 1, autoAlpha: 1, duration: 0.08 }, 0.91)
           .to('.s5-right', { rotateY: 0, x: 0, scale: 1, autoAlpha: 1, duration: 0.08 }, 0.91)
       })
+
+      mm.add('(max-width: 767px)', () => {
+        const sceneSelectors = ['.scene-0', '.scene-1', '.scene-2', '.scene-3', '.scene-4', '.scene-5']
+        sceneSelectors.forEach((selector, idx) => {
+          ScrollTrigger.create({
+            trigger: selector,
+            start: 'top 55%',
+            end: 'bottom 45%',
+            onEnter: () => {
+              if (activeSceneRef.current !== idx) {
+                activeSceneRef.current = idx
+                onSceneChange(idx)
+              }
+            },
+            onEnterBack: () => {
+              if (activeSceneRef.current !== idx) {
+                activeSceneRef.current = idx
+                onSceneChange(idx)
+              }
+            },
+          })
+        })
+
+        gsap.from(['.s1-head', '.s1-pills', '.s1-body'], {
+          y: 36,
+          autoAlpha: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-1',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from('.s2-wrap', {
+          y: 40,
+          scale: 0.94,
+          autoAlpha: 0,
+          duration: 0.7,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-2',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from('.s3-wrap', {
+          x: 40,
+          autoAlpha: 0,
+          duration: 0.65,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-3',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from('.s3-stat', {
+          y: 32,
+          autoAlpha: 0,
+          duration: 0.55,
+          stagger: 0.1,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '.scene-3',
+            start: 'top 72%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from('.s4-left', {
+          y: 40,
+          autoAlpha: 0,
+          duration: 0.65,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-4',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from('.s4-right', {
+          y: 40,
+          autoAlpha: 0,
+          duration: 0.65,
+          delay: 0.1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-4',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        gsap.from(['.s5-left', '.s5-right'], {
+          y: 36,
+          scale: 0.96,
+          autoAlpha: 0,
+          duration: 0.7,
+          stagger: 0.12,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.scene-5',
+            start: 'top 80%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+      })
     },
     { scope: trackRef },
   )
@@ -232,6 +345,7 @@ export function LusionStage({
   }
 
   function onLensDown(e: PointerEvent<HTMLDivElement>) {
+    e.stopPropagation()
     draggingLens.current = true
     e.currentTarget.setPointerCapture(e.pointerId)
     updateLensFromX(e.clientX)
@@ -240,6 +354,11 @@ export function LusionStage({
 
   function scrollToProgress(pct: number) {
     onPulse()
+    if (window.innerWidth < 768) {
+      const idx = pct < 0.11 ? 0 : pct < 0.32 ? 1 : pct < 0.54 ? 2 : pct < 0.74 ? 3 : pct < 0.90 ? 4 : 5
+      document.querySelector(`.scene-${idx}`)?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
     if (!trackRef.current) return
     const total = trackRef.current.scrollHeight - window.innerHeight
     window.scrollTo({ top: total * pct, behavior: 'smooth' })
@@ -302,7 +421,7 @@ export function LusionStage({
       <div
         ref={stageRef}
         style={{ perspective: '1200px' }}
-        className="md:sticky md:top-0 md:h-[100dvh] w-full md:overflow-hidden bg-[#eef0f7] text-[#111216] flex flex-col md:block pb-20 md:pb-0"
+        className="md:sticky md:top-0 md:h-[100dvh] w-full md:overflow-hidden bg-[#eef0f7] text-[#111216] flex flex-col md:block pb-0"
       >
         <Plus className="pointer-events-none fixed left-6 bottom-14 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
         <Plus className="pointer-events-none fixed right-6 bottom-14 z-20 hidden md:block h-4 w-4 opacity-30" aria-hidden="true" />
@@ -480,9 +599,14 @@ export function LusionStage({
             <div
               ref={lensRef}
               onPointerDown={onLensDown}
-              onPointerMove={(e) => draggingLens.current && updateLensFromX(e.clientX)}
+              onPointerMove={(e) => {
+                if (!draggingLens.current) return
+                e.stopPropagation()
+                updateLensFromX(e.clientX)
+              }}
               onPointerUp={() => (draggingLens.current = false)}
-              className="relative h-[240px] sm:h-[280px] select-none overflow-hidden border-y border-current/25 touch-pan-y cursor-ew-resize"
+              onPointerCancel={() => (draggingLens.current = false)}
+              className="relative h-[240px] sm:h-[280px] select-none overflow-hidden border-y border-current/25 touch-none cursor-ew-resize"
               role="slider"
               aria-label="Сравнение подхода по ТЗ и глазами человека"
               aria-valuemin={0}
@@ -582,12 +706,14 @@ export function LusionStage({
                   min={1}
                   max={10}
                   value={loadFactor}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     setLoadFactor(Number(e.target.value))
                     onPulse()
                   }}
                   aria-label="Нагрузка от пользователей"
-                  className="w-full accent-[#f5e663] cursor-pointer h-2"
+                  className="w-full accent-[#f5e663] cursor-pointer touch-none py-3 min-h-[44px]"
                 />
               </div>
 
@@ -696,12 +822,14 @@ export function LusionStage({
                   min={1}
                   max={10}
                   value={urgentTasks}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     setUrgentTasks(Number(e.target.value))
                     onPulse()
                   }}
                   aria-label="Срочные задачи"
-                  className="w-full accent-[#f28482] cursor-pointer h-2"
+                  className="w-full accent-[#f28482] cursor-pointer touch-none py-3 min-h-[44px]"
                 />
               </div>
 
@@ -765,7 +893,7 @@ export function LusionStage({
         </section>
 
         {/* SCENE 5: FINALE (#0f111a + #f2e5c6, cohesive morphing iridescent wave above bottom nav) */}
-        <section className="scene-5 md:absolute md:inset-0 flex items-center justify-center px-5 py-20 md:pt-16 md:pb-32 bg-[#0f111a] text-[#f2e5c6] md:bg-transparent md:text-inherit overflow-hidden">
+        <section className="scene-5 relative md:absolute md:inset-0 flex items-center justify-center px-5 pt-16 pb-36 md:pt-16 md:pb-32 bg-[#0f111a] text-[#f2e5c6] md:bg-transparent md:text-inherit overflow-hidden">
           <FinaleWave />
 
           <div className="relative z-10 mx-auto max-w-6xl w-full grid gap-8 md:gap-10 md:grid-cols-12 items-start">
