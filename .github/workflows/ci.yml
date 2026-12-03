@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache-dependency-path: backend/go.sum
+
+      - name: Build Frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Embed & Build Go Backend
+        run: |
+          mkdir -p backend/static
+          cp -r frontend/dist/. backend/static/
+          cd backend && go build ./...

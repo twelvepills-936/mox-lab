@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -24,6 +26,7 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/api/health", h.health)
 	r.Post("/api/sessions", h.createSession)
 	r.Get("/api/sessions/{id}", h.getSession)
+	r.Get("/api/sessions/{id}/og.svg", h.getSessionOG)
 	r.Get("/api/stats", h.getStats)
 }
 
@@ -80,6 +83,50 @@ func (h *Handler) getSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+func (h *Handler) getSessionOG(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if len(id) < 4 || len(id) > 32 {
+		http.NotFound(w, r)
+		return
+	}
+	s, err := h.store.GetSession(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	name := html.EscapeString(s.VisitorName)
+	if name == "" {
+		name = "Гость MOX Studio"
+	}
+	ux := "Глазами человека"
+	if s.Reason2UXMode == "tz" {
+		ux = "Формально по ТЗ"
+	}
+	arch := "Пересобрать основу"
+	if s.Reason3ArchChoice == "legacy" {
+		arch = "Оставить как есть"
+	}
+	comm := "Честный диалог"
+	if s.Reason4CommChoice == "silent" {
+		comm = "Согласиться молча"
+	}
+
+	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#1423b5"/>
+  <text x="80" y="120" fill="#f5e663" font-family="system-ui, sans-serif" font-size="24" font-weight="700" letter-spacing="4">MOX STUDIO // ПРОЙДЕННЫЙ ПУТЬ #%s</text>
+  <text x="80" y="240" fill="#ffffff" font-family="system-ui, sans-serif" font-size="64" font-weight="800">%s</text>
+  <line x1="80" y1="300" x2="1120" y2="300" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
+  <text x="80" y="380" fill="#f5e663" font-family="monospace" font-size="28">02 UX: %s</text>
+  <text x="80" y="440" fill="#f5e663" font-family="monospace" font-size="28">03 Основа: %s</text>
+  <text x="80" y="500" fill="#f5e663" font-family="monospace" font-size="28">04 Диалог: %s</text>
+</svg>`, html.EscapeString(s.ID), name, ux, arch, comm)
+
+	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(svg))
 }
 
 func (h *Handler) getStats(w http.ResponseWriter, r *http.Request) {

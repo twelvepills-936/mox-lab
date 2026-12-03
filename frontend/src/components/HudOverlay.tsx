@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertCircle, Wrench, X } from 'lucide-react'
+import { AlertCircle, Volume2, VolumeX, Wrench, X } from 'lucide-react'
 import { STACK_ITEMS, WORKFLOW_STAGES, WORKFLOW_TOOLS } from '@/data/workflowData'
 
 interface HudOverlayProps {
   storageStatus: string
+  soundEnabled: boolean
+  onToggleSound: () => void
 }
 
-export function HudOverlay({ storageStatus }: HudOverlayProps) {
+export function HudOverlay({ storageStatus, soundEnabled, onToggleSound }: HudOverlayProps) {
   const [drawer, setDrawer] = useState<'workflow' | 'stack' | null>(null)
   const [activeStageId, setActiveStageId] = useState(WORKFLOW_STAGES[0].id)
   const activeStage = WORKFLOW_STAGES.find((s) => s.id === activeStageId) ?? WORKFLOW_STAGES[0]
@@ -27,7 +29,18 @@ export function HudOverlay({ storageStatus }: HudOverlayProps) {
             </span>
           </div>
 
-          <nav aria-label="Разделы" className="pointer-events-auto flex items-center gap-5 sm:gap-8">
+          <nav aria-label="Разделы" className="pointer-events-auto flex items-center gap-4 sm:gap-7">
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? 'Выключить звук' : 'Включить звук'}
+              className="inline-flex items-center gap-1.5 font-mono-tech text-xs uppercase tracking-[0.15em] opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-60" />}
+              <span className="hidden sm:inline">{soundEnabled ? 'Звук' : 'Тихо'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setDrawer('workflow')}

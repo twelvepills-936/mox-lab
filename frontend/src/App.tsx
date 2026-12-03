@@ -7,8 +7,10 @@ import { Preloader } from '@/components/Preloader'
 import { LusionCanvas } from '@/components/LusionCanvas'
 import { ScrollProgress } from '@/components/ScrollProgress'
 import { HudOverlay } from '@/components/HudOverlay'
+import { MindMapTrail } from '@/components/MindMapTrail'
 import { LusionStage } from '@/components/LusionStage'
 import { fetchHealth, fetchSessionById, fetchStats } from '@/lib/api'
+import { playUiClick } from '@/lib/sound'
 import type { LabState, SessionRecord, StatsResponse } from '@/types/lab'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -30,7 +32,10 @@ export function App() {
   const [stats, setStats] = useState<StatsResponse | null>(null)
   const [loadedSession, setLoadedSession] = useState<SessionRecord | null>(null)
   const [introReady, setIntroReady] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [activeScene, setActiveScene] = useState(0)
 
+  const trackRef = useRef<HTMLDivElement>(null)
   const scrollProgressRef = useRef(0)
   const pulseRef = useRef(0)
 
@@ -103,6 +108,32 @@ export function App() {
     pulseRef.current = 1
   }
 
+  function handleJump(sceneIdx: number) {
+    playUiClick(soundEnabled)
+    triggerPulse()
+    if (window.innerWidth < 768) {
+      const el = document.querySelector(`.scene-${sceneIdx}`)
+      el?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+    if (!trackRef.current) return
+    const total = trackRef.current.scrollHeight - window.innerHeight
+    const targets = [0, 0.21, 0.43, 0.64, 0.83, 0.98]
+    window.scrollTo({ top: total * (targets[sceneIdx] ?? 0), behavior: 'smooth' })
+  }
+
+  const branches = {
+    c1:
+      state.reason1Challenge === 'migration'
+        ? 'С наскока'
+        : state.reason1Challenge === 'api'
+          ? 'С командой'
+          : 'Прототип',
+    c2: state.reason2UxMode === 'product' ? 'Для людей' : 'По ТЗ',
+    c3: state.reason3ArchChoice === 'refactor' ? 'Пересобрать' : 'Оставить',
+    c4: state.reason4CommChoice === 'negotiate' ? 'Диалог' : 'Молча',
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-dvh bg-[#eef0f7]">
@@ -116,7 +147,17 @@ export function App() {
 
         <ScrollProgress />
 
-        <HudOverlay storageStatus={storageStatus} />
+        <HudOverlay
+          storageStatus={storageStatus}
+          soundEnabled={soundEnabled}
+          onToggleSound={() => setSoundEnabled((s) => !s)}
+        />
+
+        <MindMapTrail
+          activeScene={activeScene}
+          branches={branches}
+          onJump={handleJump}
+        />
 
         <main>
           <LusionStage
@@ -128,6 +169,9 @@ export function App() {
             scrollProgressRef={scrollProgressRef}
             onPulse={triggerPulse}
             introReady={introReady}
+            soundEnabled={soundEnabled}
+            onSceneChange={setActiveScene}
+            trackRef={trackRef}
           />
         </main>
       </div>
