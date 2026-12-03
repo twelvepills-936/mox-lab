@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --font-display: 'Unbounded', 'Manrope', system-ui, sans-serif;
+  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Gallery / Lusion-inspired archival palette (no cheap neon) */
+  --bg: #111113;
+  --bg-elevated: #18181b;
+  --bg-card: #202025;
+  --border: rgba(242, 239, 233, 0.14);
+  --border-strong: rgba(242, 239, 233, 0.28);
+  --text: #f2efe9;
+  --text-muted: #a8a49c;
+  --accent: #4c6ef5;
+  --accent-contrast: #ffffff;
+  --accent-warm: #e85d3f;
+}
+
+[data-theme="light"] {
+  --bg: #eae7e1;
+  --bg-elevated: #f5f3ee;
+  --bg-card: #dfdacf;
+  --border: rgba(20, 20, 22, 0.14);
+  --border-strong: rgba(20, 20, 22, 0.28);
+  --text: #141416;
+  --text-muted: #57544e;
+  --accent: #364fc7;
+  --accent-contrast: #ffffff;
+  --accent-warm: #d9480f;
+}
+
+[data-studio-mode="brand"] {
+  --accent: #4c6ef5;
+  --accent-contrast: #ffffff;
+}
+
+[data-studio-mode="product"] {
+  --accent: #2b8a88;
+  --accent-contrast: #ffffff;
+}
+
+[data-studio-mode="experiment"] {
+  --accent: #e85d3f;
+  --accent-contrast: #ffffff;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+:where(a:any-link, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+button,
+a[role="button"] {
+  min-block-size: 42px;
+}
+
+@media (pointer: coarse) {
+  button,
+  a[role="button"] {
+    min-block-size: 46px;
+  }
+}
